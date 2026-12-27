@@ -19,11 +19,6 @@ jobs:
           git --version
           ldd --version | head -1
           node --version
-      - name: Install GCC 11 (AMX flags support)
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends gcc-11 g++-11
-          gcc-11 --version | head -1
       - name: Install newer CMake
         run: |
           curl -fsSL -o /tmp/cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz
@@ -42,12 +37,15 @@ jobs:
         run: |
           cd /work
           node node_modules/node-llama-cpp/dist/cli/cli.js source download
+      - name: Drop sapphirerapids (AMX) variant (GCC 10 lacks -mamx flags)
+        run: |
+          cd /work
+          sed -i '/ggml_add_cpu_backend_variant(sapphirerapids/d' node_modules/node-llama-cpp/llama/llama.cpp/ggml/src/CMakeLists.txt
+          grep -n "ggml_add_cpu_backend_variant" node_modules/node-llama-cpp/llama/llama.cpp/ggml/src/CMakeLists.txt | head -20
       - name: Build llama.cpp (CPU, ciMode, multi-variant)
         env:
           CI: "true"
           NODE_LLAMA_CPP_GPU: "false"
-          CC: gcc-11
-          CXX: g++-11
         run: |
           cd /work
           node node_modules/node-llama-cpp/dist/cli/cli.js source build --gpu false --ciMode --noUsageExample

@@ -11,10 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     container: node:20-bullseye
     steps:
-      - name: Install build dependencies
+      - name: Check preinstalled toolchain
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends build-essential git ca-certificates curl xz-utils
+          gcc --version | head -1
+          g++ --version | head -1
+          make --version | head -1
+          git --version
+          ldd --version | head -1
+          node --version
       - name: Install newer CMake
         run: |
           curl -fsSL -o /tmp/cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz
@@ -23,7 +27,6 @@ jobs:
           ln -sf /opt/cmake/bin/cmake /usr/local/bin/cmake
           ln -sf /opt/cmake/bin/ctest /usr/local/bin/ctest
           cmake --version
-          ldd --version | head -1
       - name: Install node-llama-cpp
         run: |
           mkdir -p /work

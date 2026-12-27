@@ -37,10 +37,10 @@ jobs:
         run: |
           cd /work
           node node_modules/node-llama-cpp/dist/cli/cli.js source download
-      - name: Drop sapphirerapids (AMX) variant (GCC 10 lacks -mamx flags)
+      - name: Drop variants needing GCC 11+ flags (sapphirerapids AMX, alderlake AVX-VNNI)
         run: |
           cd /work
-          sed -i '/ggml_add_cpu_backend_variant(sapphirerapids/d' node_modules/node-llama-cpp/llama/llama.cpp/ggml/src/CMakeLists.txt
+          sed -i -e '/ggml_add_cpu_backend_variant(sapphirerapids/d' -e '/ggml_add_cpu_backend_variant(alderlake/d' node_modules/node-llama-cpp/llama/llama.cpp/ggml/src/CMakeLists.txt
           grep -n "ggml_add_cpu_backend_variant" node_modules/node-llama-cpp/llama/llama.cpp/ggml/src/CMakeLists.txt | head -20
       - name: Build llama.cpp (CPU, ciMode, multi-variant)
         env:

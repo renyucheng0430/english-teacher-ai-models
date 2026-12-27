@@ -1,0 +1,67 @@
+name: build-nlc-bullseye
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: node:20-bullseye
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential git ca-certificates curl xz-utils
+      - name: Install newer CMake
+        run: |
+          curl -fsSL -o /tmp/cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz
+          mkdir -p /opt/cmake
+          tar -xzf /tmp/cmake.tar.gz -C /opt/cmake --strip-components=1
+          ln -sf /opt/cmake/bin/cmake /usr/local/bin/cmake
+          ln -sf /opt/cmake/bin/ctest /usr/local/bin/ctest
+          cmake --version
+          ldd --version | head -1
+      - name: Install node-llama-cpp
+        run: |
+          mkdir -p /work
+          cd /work
+          npm init -y >/dev/null
+          npm install node-llama-cpp@3.22.5 --ignore-scripts --no-audit --no-fund
+      - name: Download llama.cpp source
+        run: |
+          cd /work
+          node node_modules/node-llama-cpp/dist/cli/cli.js source download
+      - name: Build llama.cpp (CPU, ciMode, multi-variant)
+        env:
+          CI: "true"
+          NODE_LLAMA_CPP_GPU: "false"
+        run: |
+          cd /work
+          node node_modules/node-llama-cpp/dist/cli/cli.js source build --gpu false --ciMode --noUsageExample
+      - name: Verify local build loads
+        run: |
+          cd /work
+          node --input-type=module -e "import { getLlama } from 'node-llama-cpp'; const l = await getLlama({ gpu: false, build: 'never', usePrebuiltBinaries: false }); console.log('LOADED buildType=' + l.buildType); await l.dispose();"
+          ls -la node_modules/node-llama-cpp/llama/localBuilds/linux-x64/Release | head -40
+          cat node_modules/node-llama-cpp/llama/localBuilds/linux-x64/Release/_nlcBuildMetadata.json
+      - name: Package
+        run: |
+          cd /work/node_modules/node-llama-cpp/llama/localBuilds
+          tar -czf /work/nlc-linux-x64-bullseye.tar.gz linux-x64
+          ls -la /work/nlc-linux-x64-bullseye.tar.gz
+          sha256sum /work/nlc-linux-x64-bullseye.tar.gz
+      - name: Upload to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /work
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Expect:" \
+            --data-binary @/work/nlc-linux-x64-bullseye.tar.gz \
+            "https://uploads.github.com/repos/renyucheng0430/english-teacher-ai-models/releases/497850500/assets?name=nlc-linux-x64-bullseye.tar.gz"
